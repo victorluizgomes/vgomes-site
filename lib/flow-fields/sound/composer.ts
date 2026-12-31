@@ -21,6 +21,8 @@ export interface Section extends Slot {
   scene: SceneName;
   /** 0..1 per bar: how full the music is. For tests and tuning. */
   heat: number[];
+  /** 0..1 per bar: the field's turbulence, as read. Likewise. */
+  turbulence: number[];
 }
 
 type SceneName = "intro" | "groove" | "drift" | "lift" | "peak" | "break";
@@ -230,7 +232,7 @@ export class Composer {
     this.index++;
     this.scenes.push(sceneName);
     if (this.scenes.length > 16) this.scenes.shift();
-    return { ...slot, cues, heat, scene: sceneName, score: { version: 1, title: "Flow Fields", bpm: s.bpm, beats, seed: this.seed, layers } };
+    return { ...slot, cues, heat, turbulence: reading.bars.map((b) => b.turbulence), scene: sceneName, score: { version: 1, title: "Flow Fields", bpm: s.bpm, beats, seed: this.seed, layers } };
   }
 
   /** The field's change picks what comes next, on top of a slow wave of the piece's own. */

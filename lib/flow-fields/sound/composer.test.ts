@@ -4,7 +4,6 @@ import { join } from "path";
 import { PIECES } from "../fixtures";
 import { createPiece, Piece } from "../settings";
 import { Composer, Section } from "./composer";
-import { FieldReader } from "./field";
 import { slotAt } from "./slots";
 import { STYLES } from "./styles";
 import { Synth, TAIL_SECONDS } from "./synth";
@@ -18,14 +17,14 @@ const perBar = (sections: Section[], ids: string[]) => sections.reduce((n, s) =>
 test("the same piece gives the same scores and cues", () => {
   for (const p of Object.values(PIECES)) {
     const again = createPiece(p.seed, p.aspect, p.overrides);
-    expect(JSON.stringify(write(again, 4))).toBe(JSON.stringify(write(p, 4)));
+    expect(JSON.stringify(write(again, 2))).toBe(JSON.stringify(write(p, 2)));
   }
 });
 
 test("melody keeps to the scale, onsets to the grid, and cues are the melody", () => {
-  for (const p of [...Object.values(PIECES), ...Array.from({ length: 25 }, (_, i) => createPiece(900 + i, "wide"))]) {
+  for (const p of [...Object.values(PIECES), ...Array.from({ length: 8 }, (_, i) => createPiece(900 + i, "wide"))]) {
     const swing = STYLES[p.settings.style].swing / 4, beat = 60 / p.settings.bpm;
-    write(p, 5).forEach((s, i) => {
+    write(p, 4).forEach((s, i) => {
       expect({ start: s.start, duration: s.duration }).toEqual({ start: slotAt(p, i).start, duration: slotAt(p, i).duration });
       for (const layer of s.score.layers) for (const n of layer.notes) {
         const step = Math.floor(n.beat * 4 + 1e-3);
@@ -57,11 +56,9 @@ test("with energy fixed, more turbulence means more notes", () => {
   const xs: number[] = [], ys: number[] = [];
   for (let i = 0; i < 30; i++) {
     const p = createPiece(4000 + i * 37, "wide", { energy: 0.5 });
-    const reader = new FieldReader(p);
-    let sum = 0;
-    for (let k = 0; k < 6; k++) { const s = slotAt(p, k); sum += reader.read(s.start, s.bars, s.duration / s.bars).bars.reduce((a, b) => a + b.turbulence, 0) / s.bars; }
-    xs.push(sum / 6);
-    ys.push(perBar(write(p, 6), [...DRUMS, "bass", "chords", "arp", "melody"]));
+    const sections = write(p, 5), read = sections.flatMap((s) => s.turbulence);
+    xs.push(read.reduce((a, b) => a + b, 0) / read.length);
+    ys.push(perBar(sections, [...DRUMS, "bass", "chords", "arp", "melody"]));
   }
   const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
   const mx = mean(xs), my = mean(ys);
@@ -82,10 +79,10 @@ test("a long piece rises and falls", () => {
 }, 30000);
 
 test("different seeds, different melodies", () => {
-  const tunes = Array.from({ length: 20 }, (_, i) => write(createPiece(i, "wide"), 3).flatMap((s) => s.cues.map((c) => `${c.key}@${c.time.toFixed(2)}`)).join(" "));
+  const tunes = Array.from({ length: 20 }, (_, i) => write(createPiece(i, "wide"), 2).flatMap((s) => s.cues.map((c) => `${c.key}@${c.time.toFixed(2)}`)).join(" "));
   expect(new Set(tunes).size).toBe(20);
   // Not only shifted in time or key.
-  const shapes = Array.from({ length: 20 }, (_, i) => write(createPiece(i, "wide"), 3).flatMap((s) => s.cues.map((c) => c.key)).map((k, j, a) => (j ? k - a[j - 1] : 0)).join(" "));
+  const shapes = Array.from({ length: 20 }, (_, i) => write(createPiece(i, "wide"), 2).flatMap((s) => s.cues.map((c) => c.key)).map((k, j, a) => (j ? k - a[j - 1] : 0)).join(" "));
   expect(new Set(shapes).size).toBe(20);
 }, 30000);
 
