@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CONTROLS, cleanSetting, createPiece, Piece } from "./settings";
+import { CONTROLS, cleanSetting, createPiece, MUSIC_STYLES, Piece } from "./settings";
 import { pieceFromQuery, pieceToQuery } from "./share";
 import { FlowSim } from "./sim";
 import { PIECES } from "./fixtures";
@@ -33,12 +33,12 @@ test("every rolled value is one its control allows", () => {
   }
 });
 
-test("a choice changes only itself, except that style brings its tempo and scale", () => {
+test("a choice changes only itself, except that style brings its tempo, swing and scale", () => {
   const plain = createPiece(48213, "wide").settings;
   expect(createPiece(48213, "wide", { energy: 1 }).settings).toEqual({ ...plain, energy: 1 });
   const other = plain.style === "house" ? "downtempo" : "house";
-  const { bpm, scale, style, ...rest } = createPiece(48213, "wide", { style: other }).settings;
-  const { bpm: _b, scale: _s, style: _t, ...plainRest } = plain;
+  const { bpm, scale, swing, style, ...rest } = createPiece(48213, "wide", { style: other }).settings;
+  const { bpm: _b, scale: _s, swing: _w, style: _t, ...plainRest } = plain;
   expect(style).toBe(other);
   expect(rest).toEqual(plainRest);
 });
@@ -51,6 +51,12 @@ test("rarities match the original odds", () => {
   near(count((p) => p.settings.fade > 0), (19 / 101) * 100, 1.2);
   near(count((p) => p.settings.colorMode === "shift" || p.settings.colorMode === "solid"), (11 / 101) * 100, 1);
   near(count((p) => p.settings.size >= 13), 15, 1);
+});
+
+test("rare styles turn up about once in ten, and the others equally often", () => {
+  const N = 20000, seen: Record<string, number> = {};
+  for (let i = 0; i < N; i++) { const { style } = createPiece(i, "wide").settings; seen[style] = (seen[style] ?? 0) + 100 / N; }
+  for (const { value, odds } of MUSIC_STYLES) expect(Math.abs(seen[value] - odds)).toBeLessThan(1.2);
 });
 
 test("a share link gives the same piece back", () => {

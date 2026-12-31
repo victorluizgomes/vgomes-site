@@ -63,7 +63,7 @@ scope.onmessage = async ({ data }) => {
     // Only one request is out at a time, and indexes only go up.
     let section = composer.next();
     for (composed++; composed <= data.index; composed++) section = composer.next();
-    const { left, right } = synth.render(section.score);
+    const { left, right } = synth.render(section.song);
     send({ type: "section", index: data.index, left, right, cues: section.cues, took: performance.now() - before },
       [left.buffer, right.buffer]);
   } catch (error) {
