@@ -63,6 +63,7 @@ ${urlEntry(`${SITE_URL}/`, today, 'weekly', '1.0')}
 ${urlEntry(`${SITE_URL}/projects`, today, 'monthly', '0.8')}
 ${urlEntry(`${SITE_URL}/blog`, today, 'weekly', '0.8')}
 ${urlEntry(`${SITE_URL}/art`, today, 'monthly', '0.6')}
+${urlEntry(`${SITE_URL}/art/flow-fields`, today, 'monthly', '0.6')}
 ${urlEntry(`${SITE_URL}/movies`, today, 'weekly', '0.5')}
 
     <!-- Blog posts -->

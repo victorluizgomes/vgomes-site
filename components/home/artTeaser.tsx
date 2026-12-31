@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { FlowFieldsCallout } from "./flowFieldsCallout";
 
 const featuredArt = [
   {
@@ -123,6 +124,15 @@ export function ArtTeaser() {
             ))}
             <div className="flex-shrink-0 w-6" aria-hidden="true" />
           </div>
+        </div>
+      </div>
+
+      {/* Flow Fields */}
+      <div className="max-w-6xl mx-auto px-6">
+        <div
+          className={`mt-8 ${isVisible ? "fade-in-up stagger-3" : "opacity-0"}`}
+        >
+          <FlowFieldsCallout />
         </div>
       </div>
 

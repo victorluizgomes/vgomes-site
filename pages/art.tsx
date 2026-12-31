@@ -1,5 +1,6 @@
 import Head from "next/head";
 import ArtGallery from "../components/art/artGallery";
+import { FlowFieldsBanner } from "../components/art/flowFieldsBanner";
 import { useEffect, useState } from "react";
 
 export default function Art() {
@@ -40,6 +41,11 @@ export default function Art() {
             ars gratia artis
           </p>
         </header>
+
+        {/* Flow Fields */}
+        <div className={`mb-16 ${mounted ? 'fade-in-up stagger-3' : 'opacity-0'}`}>
+          <FlowFieldsBanner />
+        </div>
 
         {/* Gallery */}
         <ArtGallery />
