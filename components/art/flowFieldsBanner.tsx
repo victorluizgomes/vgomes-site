@@ -3,34 +3,32 @@ import { ArrowRight } from "lucide-react";
 import { FLOW_FIELDS_PATH } from "../../lib/flow-fields/share";
 import { FlowPreview } from "../flowFields/flowPreview";
 
-const shade = (alpha: number) => `hsl(var(--background) / ${alpha})`;
-
-/** The way into /art/flow-fields from the art page: a live piece with a title over it. */
+/** A slim strip above the gallery that leads to /art/flow-fields. */
 export function FlowFieldsBanner() {
   return (
     <Link
       href={FLOW_FIELDS_PATH}
-      className="group relative isolate flex h-[380px] md:h-[320px] items-end md:items-center overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface))] transition-colors duration-300 hover:border-[hsl(var(--accent-tertiary)/0.5)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[hsl(var(--accent-tertiary))]"
+      className="group relative isolate flex min-h-[88px] items-center overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--surface))] transition-colors duration-300 hover:border-[hsl(var(--accent-tertiary)/0.4)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[hsl(var(--accent-tertiary))]"
     >
-      <FlowPreview className="absolute inset-0 -z-20" />
-      {/* Pieces can be neon or pure white, so the shade is near solid wherever there is text. */}
-      <div
-        className="absolute inset-0 -z-10 md:hidden"
-        style={{ background: `linear-gradient(to top, ${shade(0.94)} 0%, ${shade(0.88)} 62%, ${shade(0.1)} 92%)` }}
-      />
-      <div
-        className="absolute inset-0 -z-10 hidden md:block"
-        style={{ background: `linear-gradient(to right, ${shade(0.94)} 0%, ${shade(0.88)} 52%, ${shade(0.1)} 82%)` }}
-      />
-      <div className="p-6 md:w-1/2 md:p-10">
-        <h2 className="font-display text-4xl md:text-5xl text-[hsl(var(--foreground))]">Flow Fields</h2>
-        <p className="mt-4 max-w-md text-base leading-relaxed text-[hsl(var(--foreground)/0.8)]">
-          The algorithm behind Lucid Paths, now running live and writing its own music.
+      {/* Pieces can be neon or pure white, so the live one stays clear of the text. */}
+      <div className="absolute inset-y-0 right-0 -z-10 w-1/4 md:w-1/3">
+        <FlowPreview className="absolute inset-0 opacity-70 transition-opacity duration-300 group-hover:opacity-100" />
+        <div
+          className="absolute inset-0"
+          style={{ background: "linear-gradient(to right, hsl(var(--surface)), hsl(var(--surface) / 0) 70%)" }}
+        />
+      </div>
+      <div className="w-3/4 py-4 pl-5 pr-3 md:w-2/3 md:pl-6">
+        <h2 className="inline-flex items-center gap-2 font-display text-xl leading-tight text-[hsl(var(--foreground))]">
+          Flow Fields
+          <ArrowRight
+            aria-hidden
+            className="h-4 w-4 text-[hsl(var(--accent-tertiary))] transition-transform duration-200 group-hover:translate-x-1"
+          />
+        </h2>
+        <p className="mt-1 text-sm text-[hsl(var(--foreground)/0.65)]">
+          Playground using my audiovisual algorithm for Lucid Paths
         </p>
-        <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-[hsl(var(--accent-tertiary))] px-5 py-2.5 text-sm font-semibold text-[hsl(var(--background))]">
-          Enter Flow Fields
-          <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-        </span>
       </div>
     </Link>
   );

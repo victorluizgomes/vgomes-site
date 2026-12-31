@@ -22,7 +22,7 @@ export default function Art() {
 
       <div className="max-w-7xl mx-auto px-6">
         {/* Page Header */}
-        <header className={`mb-16 ${mounted ? 'fade-in-up' : 'opacity-0'}`}>
+        <header className={`mb-8 ${mounted ? 'fade-in-up' : 'opacity-0'}`}>
           <h1 className="font-display text-5xl md:text-6xl lg:text-7xl text-[hsl(var(--foreground))] mb-4">
             Art
             <span className="text-[hsl(var(--accent-tertiary))]">.</span>
@@ -43,7 +43,7 @@ export default function Art() {
         </header>
 
         {/* Flow Fields */}
-        <div className={`mb-16 ${mounted ? 'fade-in-up stagger-3' : 'opacity-0'}`}>
+        <div className={`mb-8 ${mounted ? 'fade-in-up stagger-3' : 'opacity-0'}`}>
           <FlowFieldsBanner />
         </div>
 
