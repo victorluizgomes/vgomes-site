@@ -1,8 +1,9 @@
 /** The working part of the page: canvas, transport and controls. */
 import { LoaderCircle, Play, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WORLDS } from "../../lib/flow-fields/settings";
 import { FLOW_FIELDS_PATH, pieceToQuery } from "../../lib/flow-fields/share";
+import { FlowSim, hsbToCss } from "../../lib/flow-fields/sim";
 import type { FlowStageHandle } from "../../lib/flow-fields/types";
 import { ControlPanel, FOCUS } from "./controlPanel";
 import { FlowStage } from "./flowStage";
@@ -82,7 +83,10 @@ export function Studio() {
   const ratio = piece && WORLDS[piece.aspect].width / WORLDS[piece.aspect].height;
   const asleep = full && idle;
   const fade = `transition-opacity duration-500 ${asleep ? "pointer-events-none opacity-0" : "opacity-100"}`;
-  const covered = soundState === "idle" || soundState === "error" || (soundState === "loading" && !flow.heard);
+  const loading = soundState === "loading";
+  const covered = loading || soundState === "idle" || soundState === "error";
+  /** The empty canvas a piece starts from. */
+  const blank = useMemo(() => (piece ? hsbToCss(new FlowSim(piece).backgroundColor()) : undefined), [piece]);
 
   return (
     <div className="mx-auto w-full" style={{ maxWidth: STUDIO_WIDTH }}>
@@ -115,8 +119,17 @@ export function Studio() {
                 />
               </div>
             )}
+            {/* The piece starts over when its music is ready. Until then this hides the drawing, so it is seen to start once. */}
+            {piece && ratio && (
+              <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div
+                  className={loading ? "" : "opacity-0 transition-opacity duration-300 motion-reduce:transition-none"}
+                  style={{ background: blank, aspectRatio: ratio, ...(full ? { width: `min(100vw, calc(100dvh * ${ratio}))` } : { height: "100%", maxWidth: "100%" }) }}
+                />
+              </div>
+            )}
             {piece && covered && (
-              <div className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 ${fade}`}>
+              <div className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 ${loading ? "" : fade}`}>
                 <StartButton flow={flow} next={playButton} />
                 {flow.reducedMotion && !flow.drawing && (
                   <button

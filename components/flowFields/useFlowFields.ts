@@ -30,8 +30,6 @@ export function useFlowFields() {
   const [glow, setGlow] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [drawing, setDrawing] = useState(true);
-  /** False until this run of the music has been heard, so only a first start covers the canvas. */
-  const [heard, setHeard] = useState(false);
 
   useEffect(() => {
     const created = createFlowSound();
@@ -44,11 +42,6 @@ export function useFlowFields() {
     () => (sound ? sound.getSnapshot() : SILENT),
     () => SILENT
   );
-
-  useEffect(() => {
-    if (state === "playing") setHeard(true);
-    else if (state === "idle" || state === "error") setHeard(false);
-  }, [state]);
 
   useEffect(() => { sound?.setVolume(muted ? 0 : volume); }, [sound, volume, muted]);
 
@@ -108,7 +101,7 @@ export function useFlowFields() {
     piece, outdated, chosen, choose, release, changes: countChanges(piece, chosen),
     generate: () => roll(chosen),
     surprise: () => roll({}),
-    sound, soundState: state, soundError: error, heard, togglePlay,
+    sound, soundState: state, soundError: error, togglePlay,
     volume, setVolume: (next: number) => { setVolume(next); setMuted(false); },
     muted, toggleMuted: () => setMuted((m) => !m),
     glow, setGlow,
