@@ -34,14 +34,9 @@ export default function FlowFields({ originals }: { originals: ArtPropertiesInte
           >
             <span style={{ transform: "translateY(-1px)", display: "inline-block" }}>◆</span> Generative art
           </p>
-          <div className="md:flex md:items-baseline md:gap-6">
-            <h1 className="whitespace-nowrap font-display text-4xl leading-tight text-[hsl(var(--foreground))] md:text-5xl">
-              Flow Fields<span className="text-[hsl(var(--accent-tertiary))]">.</span>
-            </h1>
-            <p className="mt-1 text-[hsl(var(--text-secondary))]">
-              Particles draw the picture, and their motion writes the music.
-            </p>
-          </div>
+          <h1 className="font-display text-4xl leading-tight text-[hsl(var(--foreground))] md:text-5xl">
+            Flow Fields<span className="text-[hsl(var(--accent-tertiary))]">.</span>
+          </h1>
         </header>
         <Studio />
       </div>

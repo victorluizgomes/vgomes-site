@@ -72,6 +72,11 @@ export function FlowFieldsStory({ originals }: { originals: ArtPropertiesInterfa
         <div className="grid grid-cols-2 gap-4 pt-2">
           {originals.map((art) => <Clip key={art.link} art={art} />)}
         </div>
+        <p>
+          <a href="https://opensea.io/collection/lucid-paths" target="_blank" rel="noreferrer" className={LINK}>
+            Explore the 1,000 original pieces on OpenSea<ArrowUpRight size={14} aria-hidden className="ml-0.5 inline" />
+          </a>
+        </p>
       </Section>
 
       <Section title="How motion becomes music">
