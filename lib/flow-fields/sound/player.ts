@@ -8,7 +8,7 @@
  */
 import type { Piece } from "../settings";
 import type { FlowSound, NoteCue, SoundSnapshot, SoundState } from "../types";
-import { BARS, FIRST_BARS, Slot, slotAt } from "./slots";
+import { BARS, firstBars, Slot, slotAt } from "./slots";
 import { SAMPLE_RATE } from "./synth";
 import type { FromWorker, ToWorker } from "./worker";
 
@@ -407,7 +407,7 @@ export class Player implements FlowSound {
     run.ready.forEach((_, index) => { if (index < run.slot) run.ready.delete(index); });
     if (run.asked !== null || !run.worker) return;
     const bar = 240 / run.piece.settings.bpm;
-    const playing = Math.max(0, 1 + Math.floor((now / bar - FIRST_BARS) / BARS));
+    const playing = Math.max(0, 1 + Math.floor((now / bar - firstBars(run.piece)) / BARS));
     let index = Math.max(run.slot, run.unasked);
     if (index > playing + AHEAD) return;
     // On a slow device, go straight to the first section that can be made in time.

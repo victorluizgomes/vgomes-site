@@ -1,39 +1,44 @@
-/** The parts of PHYZOME's score format that the composer writes. */
-export interface ScoreNote { beat: number; len: number; key: number; vel: number }
-export interface LanePoint { beat: number; value: number; curve?: "linear" | "hold" | "smooth" }
-export interface Lane { param: string; points: LanePoint[] }
+/** The parts of PHYZOME's song format that the composer writes. */
 
-export interface Synth {
-  lfo_hz: number; lfo_depth: number; lfo_target: "filter" | "pitch" | "level" | "pan"; lfo_wave: "sine" | "smooth_random";
-  detune_cents: number; drive: number; attack_ms: number; release_ms: number;
-  /** velvet needs both, the others refuse them. */
-  thickness?: number; pwm?: number;
-  cutoff_hz?: number; resonance?: number; osc_wave?: "saw" | "pulse" | "triangle" | "sine";
-  lfo2_hz?: number; lfo2_depth?: number; lfo2_target?: "filter" | "pitch" | "level" | "pan";
-}
-export interface Drum {
-  noise: number; strike: number; damping: number; decay_ms: number; tune_semitones: number; body: number;
-}
+/** Beat, length in beats, key, strength 1..127. */
+export type SongNote = [beat: number, length: number, key: number, strength: number];
+/** Beat, value, and how to go on from there. Beats only go up. */
+export type DrawnPoint = [beat: number, value: number, to?: "hold" | "even" | "smooth"];
 
-/** Everything about a part that does not change from section to section. */
-export interface Patch {
-  voice: "thump" | "rim" | "tick" | "round" | "poly" | "velvet" | "pad" | "pluck";
-  gain: number; pan: number; tone: number; space: number; width?: number;
-  synth?: Synth; drum?: Drum;
-  performance?: Record<string, number | boolean>;
-  /** Mix controls held at one value. */
-  fixed?: Record<string, number>;
-  /** Decibels taken off by each kick. */
-  duck?: number;
+export interface Knob { name?: string; low: number; high: number; start: number; scale?: string }
+/** An instrument as text: knobs, and blocks that play one note or a drum for each key. */
+export interface Sound {
+  title?: string;
+  rules?: number;
+  knobs: Record<string, Knob>;
+  voice?: unknown[];
+  kit?: Record<string, { voice: unknown[]; out?: string; ends?: string; after?: unknown[]; cuts?: number[] }>;
+  /** What comes out of `voice`, and the block that says when a note is over. */
+  out?: string;
+  ends?: string;
+  after?: unknown[];
+  glide?: number | string;
 }
 
-export interface Layer extends Omit<Patch, "fixed" | "duck"> {
-  id: string; mute: false;
-  lanes?: Lane[];
-  duck?: { layer: string; drop_db: number; attack_ms: number; release_ms: number; length_ms: number };
-  continuous?: { color: "pink" | "brown"; seed: number };
-  notes: ScoreNote[];
-  automation: { beat: number; value: number }[];
+export interface Part {
+  /** The one part that everything runs through. */
+  sum?: true;
+  sound?: string;
+  line?: string;
+  set?: Record<string, number>;
+  mix?: { gain?: number; pan?: number; width?: number };
+  drawn?: Record<string, DrawnPoint[]>;
+  /** Plays through this part, which only has effects. */
+  into?: string;
+  duck?: { by: string; down: number; attack?: number; release?: number };
 }
 
-export interface Score { version: 1; title: string; bpm: number; beats: number; seed: number; layers: Layer[] }
+export interface Song {
+  one: 1;
+  title: string;
+  bpm: number;
+  beats: number;
+  sounds: Record<string, Sound>;
+  lines: Record<string, SongNote[]>;
+  parts: Record<string, Part>;
+}

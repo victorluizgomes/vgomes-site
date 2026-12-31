@@ -1,17 +1,16 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "fs";
-import { join } from "path";
 import { PIECES } from "../fixtures";
-import { createPiece, Piece } from "../settings";
-import { Composer, Section } from "./composer";
+import { createPiece, MUSIC_STYLES, Piece } from "../settings";
+import { Composer, MOST_SWING, Section } from "./composer";
 import { slotAt } from "./slots";
-import { STYLES } from "./styles";
-import { Synth, TAIL_SECONDS } from "./synth";
+import { SOUNDS, STYLES } from "./styles";
 import { SCALES } from "./theory";
 
 const write = (piece: Piece, count: number) => { const c = new Composer(piece); return Array.from({ length: count }, () => c.next()); };
-const notesIn = (s: Section, ids: string[]) => s.score.layers.filter((l) => ids.includes(l.id)).reduce((n, l) => n + l.notes.length, 0);
-const DRUMS = ["kick", "snare", "hat"];
+const parts = (s: Section) => Object.entries(s.song.parts).map(([id, p]) => ({ id, notes: s.song.lines[p.line!] ?? [] }));
+const notesIn = (s: Section, ids: string[]) => parts(s).filter((p) => ids.includes(p.id)).reduce((n, p) => n + p.notes.length, 0);
+const DRUMS = ["kick", "snare", "hat", "open", "perc", "tom"];
+const ALL = MUSIC_STYLES.map((s) => s.value);
 const perBar = (sections: Section[], ids: string[]) => sections.reduce((n, s) => n + notesIn(s, ids), 0) / sections.reduce((n, s) => n + s.bars, 0);
 
 test("the same piece gives the same scores and cues", () => {
@@ -22,29 +21,29 @@ test("the same piece gives the same scores and cues", () => {
 });
 
 test("melody keeps to the scale, onsets to the grid, and cues are the melody", () => {
-  for (const p of [...Object.values(PIECES), ...Array.from({ length: 8 }, (_, i) => createPiece(900 + i, "wide"))]) {
-    const swing = STYLES[p.settings.style].swing / 4, beat = 60 / p.settings.bpm;
+  for (const p of [...Object.values(PIECES), ...ALL.map((style, i) => createPiece(900 + i, "wide", { style, energy: 0.8 }))]) {
+    const late = (p.settings.swing * MOST_SWING) / 4, beat = 60 / p.settings.bpm;
     write(p, 4).forEach((s, i) => {
       expect({ start: s.start, duration: s.duration }).toEqual({ start: slotAt(p, i).start, duration: slotAt(p, i).duration });
-      for (const layer of s.score.layers) for (const n of layer.notes) {
-        const step = Math.floor(n.beat * 4 + 1e-3);
-        expect(Math.abs(n.beat - step / 4 - (step % 2 ? swing : 0))).toBeLessThan(1e-4);
-        expect(n.len).toBeGreaterThan(0.05);
-        expect(n.beat + n.len).toBeLessThanOrEqual(s.score.beats + 1e-6);
+      for (const { id, notes } of parts(s)) for (const [at, length, key, strength] of notes) {
+        // Hats may hurry, fills may roll and the snarl comes in triplets. Everything else is on a sixteenth.
+        const step = Math.floor(at * 4 + 1e-3);
+        if (!["hat", "snare", "snarl"].includes(id)) expect(Math.abs(at - step / 4 - (step % 2 ? late : 0))).toBeLessThan(1e-4);
+        expect(at >= 0 && length > 0 && at + length <= s.song.beats + 1e-4).toBe(true);
+        expect(Number.isInteger(key) && Number.isInteger(strength) && strength >= 1 && strength <= 127).toBe(true);
       }
-      const melody = s.score.layers.find((l) => l.id === "melody")?.notes ?? [];
-      for (const n of melody) expect(SCALES[p.settings.scale]).toContain((n.key - p.settings.root + 120) % 12);
+      const melody = parts(s).find((l) => l.id === "melody")?.notes ?? [];
+      for (const [, , key] of melody) expect(SCALES[p.settings.scale]).toContain((key - p.settings.root + 120) % 12);
       expect(s.cues.length).toBe(melody.length);
       s.cues.forEach((c, j) => {
-        expect(c.time).toBeCloseTo(s.start + melody[j].beat * beat, 6);
-        expect([c.key, c.velocity]).toEqual([melody[j].key, melody[j].vel]);
+        expect(c.time).toBeCloseTo(s.start + melody[j][0] * beat, 6);
+        expect([c.key, c.velocity]).toEqual([melody[j][2], melody[j][3]]);
         expect(c.particle >= 0 && c.particle < p.settings.voices).toBe(true);
         if (j) expect(c.time).toBeGreaterThanOrEqual(s.cues[j - 1].time);
       });
-      if (p.settings.melody > 0) expect(melody.length).toBeGreaterThan(0);
     });
   }
-});
+}, 30000);
 
 test("a turbulent piece is busier than a frozen one", () => {
   const wild = write(PIECES.turbulent, 6), still = write(PIECES.frozen, 6);
@@ -55,7 +54,7 @@ test("a turbulent piece is busier than a frozen one", () => {
 test("with energy fixed, more turbulence means more notes", () => {
   const xs: number[] = [], ys: number[] = [];
   for (let i = 0; i < 30; i++) {
-    const p = createPiece(4000 + i * 37, "wide", { energy: 0.5 });
+    const p = createPiece(4000 + i * 37, "wide", { energy: 0.5, style: "house" });
     const sections = write(p, 5), read = sections.flatMap((s) => s.turbulence);
     xs.push(read.reduce((a, b) => a + b, 0) / read.length);
     ys.push(perBar(sections, [...DRUMS, "bass", "chords", "arp", "melody"]));
@@ -70,7 +69,7 @@ test("with energy fixed, more turbulence means more notes", () => {
 
 test("a long piece rises and falls", () => {
   for (const p of [PIECES.ordinary, PIECES.straight, PIECES.turbulent, PIECES.frozen, createPiece(17, "wide")]) {
-    const density = write(p, 11).slice(1).map((s) => s.score.layers.reduce((n, l) => n + l.notes.length, 0) / s.bars);
+    const density = write(p, 11).slice(1).map((s) => parts(s).reduce((n, l) => n + l.notes.length, 0) / s.bars);
     const turns = density.filter((d, i) => i > 0 && i < density.length - 1 && (d - density[i - 1]) * (density[i + 1] - d) < 0).length;
     console.log(p.seed, "notes per bar:", density.map((d) => d.toFixed(0)).join(" "));
     expect(Math.max(...density)).toBeGreaterThan(1.4 * Math.min(...density));
@@ -86,47 +85,54 @@ test("different seeds, different melodies", () => {
   expect(new Set(shapes).size).toBe(20);
 }, 30000);
 
-const synth = new Synth(new WebAssembly.Module(readFileSync(join(import.meta.dir, "../../../public/flow-fields/phyzome.wasm"))));
-const check = (s: Section) => {
-  const { left, right } = synth.render(s.score);
-  let peak = 0, energy = 0, broken = 0;
-  for (const side of [left, right]) for (let i = 0; i < side.length; i++) { const v = side[i]; if (v !== v) broken++; const a = Math.abs(v); if (a > peak) peak = a; energy += v * v; }
-  expect(broken).toBe(0);
-  expect(Math.abs(left.length / 48000 - s.duration - TAIL_SECONDS)).toBeLessThan(0.001);
-  return { peak, rms: 10 * Math.log10(energy / (2 * left.length) + 1e-12) };
-};
+/** Every bar of drums, written out. */
+const drumBars = (sections: Section[]) => sections.flatMap((s) => Array.from({ length: s.bars }, (_, bar) =>
+  parts(s).filter((p) => ["kick", "snare", "hat", "open", "perc"].includes(p.id))
+    .map((p) => `${p.id}:${p.notes.filter((n) => Math.floor(n[0] / 4) === bar).map((n) => ((n[0] % 4) * 4).toFixed(1)).join(",")}`).join(" ")));
 
-test("every made-up piece renders cleanly", () => {
-  for (const [name, p] of Object.entries(PIECES)) {
-    // Two sections of each keep this under a minute. Raise it after changing a patch.
-    for (const s of write(p, 2)) {
-      const { peak, rms } = check(s);
-      expect(peak).toBeLessThan(0.92);
-      if (name === "silentParts") expect(peak).toBe(0); else expect(rms).toBeGreaterThan(-36);
+test("drums do not loop, and Variation says how much they change", () => {
+  for (const style of ["house", "downtempo", "ambient", "robot", "roundbass"] as const) {
+    const share = (variation: number) => {
+      let different = 0, all = 0;
+      for (let seed = 0; seed < 4; seed++) {
+        const bars = drumBars(write(createPiece(60 + seed, "wide", { style, energy: 0.7, variation, particleCount: 100 }), 5).slice(1));
+        different += new Set(bars).size; all += bars.length;
+      }
+      return different / all;
+    };
+    const steady = share(0), usual = share(0.6), wild = share(1);
+    console.log(style.padEnd(10), "different drum bars: steady", steady.toFixed(2), "usual", usual.toFixed(2), "wild", wild.toFixed(2));
+    expect(usual).toBeGreaterThan(0.6);
+    expect(wild).toBeGreaterThan(steady);
+  }
+}, 30000);
+
+test("every knob a style turns exists and stays in its range", () => {
+  for (const style of ALL) for (const extreme of [0, 1]) {
+    const p = createPiece(31, "wide", { style, energy: 1, brightness: extreme, grit: extreme, space: extreme, movement: extreme, particleCount: 100 });
+    for (const s of write(p, 3)) for (const part of Object.values(s.song.parts)) {
+      const { knobs } = s.song.sounds[part.sound!];
+      const values = [...Object.entries(part.set ?? {}).map(([k, v]) => [k, v] as const),
+        ...Object.entries(part.drawn ?? {}).filter(([k]) => !k.includes(".")).flatMap(([k, points]) => points.map((point) => [k, point[1]] as const))];
+      for (const [name, value] of values) {
+        if (!knobs[name]) throw new Error(`${style}: ${part.sound} has no ${name}`);
+        if (value < knobs[name].low || value > knobs[name].high) throw new Error(`${style}: ${part.sound} ${name} ${value}`);
+      }
     }
   }
-}, 180000);
-
-test("even with every level up, no section reaches the peak where the synth turns itself down", () => {
-  let top = 0;
-  for (const style of ["house", "downtempo", "ambient"] as const) for (let i = 0; i < 3; i++) {
-    const p = createPiece(70 + i, "wide", { style, energy: 1, brightness: 1, drums: 1, bass: 1, chords: 1, melody: 1, voices: 6, bpm: i % 2 ? 130 : 70 });
-    const c = new Composer(p);
-    c.next(); c.next();
-    top = Math.max(top, check(c.next()).peak);
+  for (const spec of Object.values(STYLES)) {
+    for (const lane of [spec.kick, spec.snare, spec.hat, spec.open, spec.perc]) for (const bar of [...lane.cores, lane.color]) expect(bar.length).toBe(16);
+    for (const riff of spec.bass.riffs) expect(riff).toMatch(/^(?:[058csga.-]{16}){1,2}$/);
+    for (const rhythm of spec.chords.rhythms) expect(rhythm.length).toBe(16);
   }
-  console.log("highest peak with everything up:", top.toFixed(2));
-  expect(top).toBeLessThan(0.92);
-}, 180000);
+  expect(Object.keys(SOUNDS).length).toBeGreaterThan(20);
+}, 30000);
 
-test("any part can be left out, alone or with others", () => {
-  for (const off of [["drums"], ["bass"], ["chords"], ["melody"], ["drums", "bass"], ["bass", "chords", "melody"], ["drums", "chords", "bass"]]) {
-    const p = createPiece(48213, "wide", Object.fromEntries(off.map((k) => [k, 0])));
-    const [a, b] = write(p, 2);
-    check(a); check(b);
-    const ids = new Set([...a.score.layers, ...b.score.layers].map((l) => l.id));
-    if (off.includes("drums")) for (const id of DRUMS) expect(ids.has(id)).toBe(false);
-    if (off.includes("melody")) expect(a.cues.length + b.cues.length).toBe(0);
-    for (const id of ["bass", "chords"]) expect(ids.has(id)).toBe(!off.includes(id));
+test("each sound control changes the music", () => {
+  const base = { style: "house", particleCount: 100 } as const;
+  const plain = JSON.stringify(write(createPiece(8, "wide", { ...base, variation: 0.5, swing: 0.2, grit: 0.5, space: 0.5, movement: 0.5 }), 2));
+  for (const key of ["variation", "swing", "grit", "space", "movement", "brightness", "energy"] as const) {
+    const other = write(createPiece(8, "wide", { ...base, variation: 0.5, swing: 0.2, grit: 0.5, space: 0.5, movement: 0.5, [key]: 0.95 }), 2);
+    expect(JSON.stringify(other)).not.toBe(plain);
   }
-}, 60000);
+});

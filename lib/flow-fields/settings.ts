@@ -5,7 +5,7 @@
 import { chance, createRng, deriveSeed, pick, randFloat, randInt, Rng } from "./random";
 
 /** Raise when the same seed would no longer give the same piece. Share links carry it. */
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 
 /** The size of the drawing in its own units: one unit is one pixel of the 400x400 originals. */
 export const WORLDS = {
@@ -18,8 +18,10 @@ const ORIGINAL_AREA = 400 * 400;
 export type ColorMode = "free" | "family" | "shift" | "solid";
 export type FlowMode = "field" | "straight" | "circling";
 export type OverlayShape = "none" | "circle" | "triangle" | "square";
-export type MusicStyle = "house" | "downtempo" | "ambient";
-export type ScaleName = "minor" | "dorian" | "major" | "lydian" | "pentatonic";
+export type MusicStyle =
+  | "house" | "downtempo" | "ambient" | "robot" | "roundbass" | "sunrise"
+  | "acid" | "cathedral" | "breaks" | "musicbox";
+export type ScaleName = "minor" | "dorian" | "major" | "lydian" | "pentatonic" | "phrygian";
 
 /** The values that make a piece. All are fixed while it plays. */
 export interface Settings {
@@ -50,7 +52,17 @@ export interface Settings {
   energy: number;
   /** 0 = dark and muffled, 1 = open and bright. The flow moves around this. */
   brightness: number;
+  /** 0 = a groove keeps to its patterns, 1 = drums, bass and arps change all the time. */
+  variation: number;
   bpm: number;
+  /** How late every second sixteenth comes. 0 = straight. */
+  swing: number;
+  /** 0 = clean, 1 = driven and torn. */
+  grit: number;
+  /** 0 = close and dry, 1 = far away in a large room. */
+  space: number;
+  /** How much the synths sway and open by themselves. */
+  movement: number;
   /** 0 = C ... 11 = B. */
   root: number;
   scale: ScaleName;
@@ -100,6 +112,33 @@ export interface ChoiceControl extends Base { kind: "choice"; options: { value: 
 export interface ToggleControl extends Base { kind: "toggle" }
 export type Control = RangeControl | ChoiceControl | ToggleControl;
 
+/**
+ * How often each style is rolled, out of 100, and what belongs to it. The last
+ * four are the rare ones. New styles go last, so the others keep their place.
+ */
+export const MUSIC_STYLES: readonly {
+  value: MusicStyle; label: string; odds: number; bpm: readonly [number, number]; swing: readonly [number, number]; scales: readonly ScaleName[];
+}[] = [
+  { value: "house", label: "Melodic house", odds: 15, bpm: [114, 122], swing: [0.1, 0.35], scales: ["minor", "minor", "dorian", "major"] },
+  { value: "downtempo", label: "Downtempo", odds: 15, bpm: [82, 94], swing: [0.35, 0.65], scales: ["dorian", "minor", "major", "pentatonic"] },
+  { value: "ambient", label: "Ambient techno", odds: 15, bpm: [104, 112], swing: [0, 0.1], scales: ["minor", "lydian", "pentatonic", "dorian"] },
+  { value: "robot", label: "Robot throat", odds: 15, bpm: [136, 144], swing: [0, 0.12], scales: ["minor", "phrygian", "phrygian", "minor"] },
+  { value: "roundbass", label: "Round bass", odds: 15, bpm: [94, 108], swing: [0.4, 0.8], scales: ["dorian", "dorian", "minor", "major"] },
+  { value: "sunrise", label: "Sunrise", odds: 15, bpm: [72, 86], swing: [0, 0.2], scales: ["lydian", "major", "major", "pentatonic"] },
+  { value: "acid", label: "Acid rain", odds: 2.5, bpm: [124, 132], swing: [0.05, 0.3], scales: ["phrygian", "minor"] },
+  { value: "cathedral", label: "Cathedral", odds: 2.5, bpm: [62, 72], swing: [0, 0], scales: ["dorian", "minor", "lydian"] },
+  { value: "breaks", label: "Liquid breaks", odds: 2.5, bpm: [162, 172], swing: [0, 0.2], scales: ["minor", "dorian", "major"] },
+  { value: "musicbox", label: "Music box", odds: 2.5, bpm: [84, 98], swing: [0.2, 0.5], scales: ["major", "lydian", "pentatonic"] },
+];
+export const musicStyle = (style: MusicStyle) => MUSIC_STYLES.find((s) => s.value === style)!;
+
+/** `at` is 0..1. */
+function styleAt(at: number): MusicStyle {
+  let left = at * MUSIC_STYLES.reduce((sum, s) => sum + s.odds, 0);
+  for (const { value, odds } of MUSIC_STYLES) if ((left -= odds) < 0) return value;
+  return "house";
+}
+
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 const percent = { kind: "range", min: 0, max: 1, step: 0.01, show: "percent" } as const;
 const visual = { group: "visual", advanced: false } as const;
@@ -126,15 +165,20 @@ export const CONTROLS: readonly Control[] = [
     { value: "none", label: "None" }, { value: "circle", label: "Circle" },
     { value: "triangle", label: "Triangle" }, { value: "square", label: "Square" } ] },
   { ...visualMore, ...percent, key: "notePulse", label: "Note pulse", hint: "How much a particle swells while its note plays" },
-  { ...sound, key: "style", kind: "choice", label: "Style", hint: "Sets the tempo, drums and synths", options: [
-    { value: "house", label: "Melodic house" }, { value: "downtempo", label: "Downtempo" }, { value: "ambient", label: "Ambient techno" } ] },
+  { ...sound, key: "style", kind: "choice", label: "Style", hint: "Sets the tempo, drums and synths. The rare ones turn up once in ten",
+    options: MUSIC_STYLES.map(({ value, label, odds }) => ({ value, label: odds < 5 ? `${label} (rare)` : label })) },
   { ...sound, ...percent, key: "energy", label: "Energy", hint: "Sparse and calm, or full and busy" },
   { ...sound, ...percent, key: "brightness", label: "Brightness", hint: "Dark and muffled, or open and bright" },
-  { ...soundMore, key: "bpm", kind: "range", min: 70, max: 130, step: 1, show: "bpm", label: "Tempo", hint: "Beats per minute" },
+  { ...sound, ...percent, key: "variation", label: "Variation", hint: "A steady groove, or patterns that keep changing" },
+  { ...soundMore, key: "bpm", kind: "range", min: 60, max: 175, step: 1, show: "bpm", label: "Tempo", hint: "Beats per minute" },
+  { ...soundMore, ...percent, key: "swing", label: "Swing", hint: "Straight and even, or loose and shuffled" },
+  { ...soundMore, ...percent, key: "grit", label: "Grit", hint: "Clean, or driven and torn" },
+  { ...soundMore, ...percent, key: "space", label: "Space", hint: "Close and dry, or far away in a large room" },
+  { ...soundMore, ...percent, key: "movement", label: "Movement", hint: "How much the synths sway and open by themselves" },
   { ...soundMore, key: "root", kind: "choice", label: "Key", hint: "The home note", options: NOTE_NAMES.map((label, value) => ({ value, label })) },
   { ...soundMore, key: "scale", kind: "choice", label: "Scale", hint: "The notes particles may play", options: [
     { value: "minor", label: "Minor" }, { value: "dorian", label: "Dorian" }, { value: "major", label: "Major" },
-    { value: "lydian", label: "Lydian" }, { value: "pentatonic", label: "Pentatonic" } ] },
+    { value: "lydian", label: "Lydian" }, { value: "pentatonic", label: "Pentatonic" }, { value: "phrygian", label: "Phrygian" } ] },
   { ...soundMore, key: "voices", kind: "range", min: 1, max: 6, step: 1, label: "Melody particles", hint: "How many particles play the melody" },
   { ...soundMore, ...percent, key: "drums", label: "Drums", hint: "Level of the drums" },
   { ...soundMore, ...percent, key: "bass", label: "Bass", hint: "Level of the bass" },
@@ -174,15 +218,6 @@ export const smoothnessToInc = (s: number) => INC_ROUGH * Math.pow(INC_SMOOTH / 
 export const incToSmoothness = (inc: number) => Math.log(inc / INC_ROUGH) / Math.log(INC_SMOOTH / INC_ROUGH);
 export const driftToZOffInc = (d: number) => DRIFT_MAX * d * d;
 export const zOffIncToDrift = (z: number) => Math.sqrt(z / DRIFT_MAX);
-
-export const STYLE_BPM: Record<MusicStyle, [number, number]> = {
-  house: [114, 122], downtempo: [84, 96], ambient: [104, 112],
-};
-const STYLE_SCALES: Record<MusicStyle, ScaleName[]> = {
-  house: ["minor", "minor", "dorian", "major"],
-  downtempo: ["dorian", "minor", "major", "pentatonic"],
-  ambient: ["minor", "lydian", "pentatonic", "dorian"],
-};
 
 /** The original's particle odds. Its counts were for 400x400, so they grow with the area. */
 function rollParticles(rng: Rng, aspect: Aspect) {
@@ -233,7 +268,7 @@ export function createPiece(seed: number, aspect: Aspect, chosen: Partial<Settin
   const fadeAmount = randFloat(v, 0.5, 1);
   const hasShape = chance(v, 4);
   const shapeRoll = randInt(v, 1, 10);
-  const straight = chance(v, 3);
+  const goesStraight = chance(v, 3);
   const circling = chance(v, 1);
   const zeroDrift = chance(v, 1);
   const highDrift = chance(v, 1);
@@ -262,18 +297,18 @@ export function createPiece(seed: number, aspect: Aspect, chosen: Partial<Settin
   };
 
   const m = createRng(deriveSeed(seed, "music"));
-  const rolledStyle = pick(m, ["house", "downtempo", "ambient"] as const);
+  const rolledStyle = styleAt(m());
   const bpmRoll = m();
   const scaleRoll = m();
-  // Tempo and scale belong to the style that will be heard, chosen or rolled.
+  // Tempo, swing and scale belong to the style that will be heard, chosen or rolled.
   const style = overrides.style ?? rolledStyle;
-  const [slow, fast] = STYLE_BPM[style];
+  const { bpm: [slow, fast], swing: [straight, loose], scales } = musicStyle(style);
 
   const rolled: Settings = {
     particleCount, size, speed,
     smoothness: incToSmoothness(inc),
     colorMode: useHu ? (useSingleColor ? "solid" : "shift") : useSingleColorScheme ? "family" : "free",
-    flow: circling ? "circling" : straight ? "straight" : "field",
+    flow: circling ? "circling" : goesStraight ? "straight" : "field",
     drift: zOffIncToDrift(zOffInc),
     rotate, breathe, blackBackground,
     fade: fades ? fadeAmount : 0,
@@ -284,9 +319,14 @@ export function createPiece(seed: number, aspect: Aspect, chosen: Partial<Settin
     brightness: randFloat(m, 0.3, 0.7),
     bpm: slow + bpmRoll * (fast - slow),
     root: randInt(m, 0, 11),
-    scale: STYLE_SCALES[style][Math.floor(scaleRoll * STYLE_SCALES[style].length)],
+    scale: scales[Math.floor(scaleRoll * scales.length)],
     voices: randInt(m, 2, 4),
     drums: 0.8, bass: 0.8, chords: 0.8, melody: 0.8,
+    variation: randFloat(m, 0.35, 0.8),
+    swing: straight + m() * (loose - straight),
+    grit: randFloat(m, 0.3, 0.7),
+    space: randFloat(m, 0.3, 0.7),
+    movement: randFloat(m, 0.3, 0.7),
   };
   const settings = { ...(cleanOverrides(rolled as unknown as Record<string, unknown>) as Settings), ...overrides };
   return { seed: seed >>> 0, aspect, overrides, settings, hidden };

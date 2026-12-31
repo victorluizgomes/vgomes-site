@@ -1,6 +1,7 @@
 /** Scales, chords and voice leading. Pure functions over MIDI keys (60 = middle C). */
 import { pick, Rng } from "../random";
-import type { MusicStyle, ScaleName } from "../settings";
+import type { ScaleName } from "../settings";
+import type { StyleSpec } from "./styles";
 
 /** Semitones above the root. These are the only notes the melody may play. */
 export const SCALES: Record<ScaleName, readonly number[]> = {
@@ -9,6 +10,7 @@ export const SCALES: Record<ScaleName, readonly number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],
   lydian: [0, 2, 4, 6, 7, 9, 11],
   pentatonic: [0, 3, 5, 7, 10],
+  phrygian: [0, 1, 3, 5, 7, 8, 10],
 };
 
 /** Chords need seven notes to stack thirds, so pentatonic pieces borrow them from minor. */
@@ -23,6 +25,7 @@ const PROGRESSIONS: Record<ScaleName, readonly (readonly number[])[]> = {
   major: [[0, 5, 3, 4], [3, 0, 4, 5], [3, 4, 5, 0], [0, 2, 5, 3], [5, 3, 0, 4], [3, 5, 0, 4]],
   lydian: [[0, 1, 0, 1], [0, 1, 5, 4], [0, 4, 1, 0], [5, 1, 0, 0], [4, 1, 0, 5]],
   pentatonic: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 3, 0, 6], [5, 6, 0, 0], [0, 2, 6, 3]],
+  phrygian: [[0, 1, 0, 6], [0, 5, 1, 0], [0, 2, 1, 0], [5, 1, 0, 0]],
 };
 
 export interface Chord {
@@ -34,31 +37,25 @@ export interface Chord {
   tones: readonly number[];
 }
 
-function chordAt(root: number, scale: ScaleName, degree: number, style: MusicStyle): Chord {
+function chordAt(root: number, scale: ScaleName, degree: number, voicing: StyleSpec["voicing"]): Chord {
   const s = chordScale(scale);
   const above = (steps: number) => s[(degree + steps) % 7] + 12 * Math.floor((degree + steps) / 7) - s[degree];
   const pc = (semitones: number) => (root + s[degree] + semitones) % 12;
   const third = above(2), fifth = above(4), seventh = above(6);
   // A ninth a semitone over the root sounds sour, so those chords keep the root on top instead.
   const color = above(8) === 14 ? 14 : 12;
-  const upper = {
-    house: [third, fifth, seventh, color],
-    downtempo: [third, seventh, color, fifth],
-    // Open and undecided: the third comes last and is the first to go.
-    ambient: [fifth, color, seventh, third],
-  }[style];
-  return { root: pc(0), fifth: pc(fifth), tones: upper.map(pc) };
+  const upper = { "3": third, "5": fifth, "7": seventh, "9": color };
+  return { root: pc(0), fifth: pc(fifth), tones: voicing.map((name) => pc(upper[name])) };
 }
 
-/** Two progressions of eight chords each: one for most of the piece, one for its breaks. */
-export function writeProgressions(rng: Rng, root: number, scale: ScaleName, style: MusicStyle): Chord[][] {
-  const all = PROGRESSIONS[scale];
+/** Three progressions of eight chords each: for most of the piece, for its breaks, and for its high points. */
+export function writeProgressions(rng: Rng, root: number, scale: ScaleName, style: StyleSpec): Chord[][] {
+  const all = style.progressions?.[scale] ?? PROGRESSIONS[scale];
   const main = pick(rng, all);
   const others = all.filter((p) => p !== main);
-  const answer = pick(rng, others);
-  const away = pick(rng, others);
-  const eight = rng() < 0.5 ? [...main, ...answer] : [...main, ...main];
-  return [eight, [...away, ...away]].map((degrees) => degrees.map((d) => chordAt(root, scale, d, style)));
+  const answer = pick(rng, others), away = pick(rng, others), high = pick(rng, others);
+  const eight = rng() < 0.6 ? [...main, ...answer] : [...main, ...main];
+  return [eight, [...away, ...away], [...high, ...main]].map((degrees) => degrees.map((d) => chordAt(root, scale, d, style.voicing)));
 }
 
 /**
