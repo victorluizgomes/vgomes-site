@@ -30,6 +30,7 @@ export function useFlowFields() {
   const [glow, setGlow] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [drawing, setDrawing] = useState(true);
+  const [audible, setAudible] = useState(false);
 
   useEffect(() => {
     const created = createFlowSound();
@@ -42,6 +43,20 @@ export function useFlowFields() {
     () => (sound ? sound.getSnapshot() : SILENT),
     () => SILENT
   );
+
+  // The sound says "playing" a moment before it reaches the ear, and the drawing
+  // starts over only then. Until that moment the page goes on showing "loading".
+  useEffect(() => {
+    if (state !== "playing" && state !== "paused") setAudible(false);
+    if (state !== "playing" || !sound) return;
+    let frame = 0;
+    const check = () => {
+      if (sound.time() === null) frame = requestAnimationFrame(check);
+      else setAudible(true);
+    };
+    check();
+    return () => cancelAnimationFrame(frame);
+  }, [state, sound]);
 
   useEffect(() => { sound?.setVolume(muted ? 0 : volume); }, [sound, volume, muted]);
 
@@ -101,7 +116,7 @@ export function useFlowFields() {
     piece, outdated, chosen, choose, release, changes: countChanges(piece, chosen),
     generate: () => roll(chosen),
     surprise: () => roll({}),
-    sound, soundState: state, soundError: error, togglePlay,
+    sound, soundState: state === "playing" && !audible ? ("loading" as const) : state, soundError: error, togglePlay,
     volume, setVolume: (next: number) => { setVolume(next); setMuted(false); },
     muted, toggleMuted: () => setMuted((m) => !m),
     glow, setGlow,
