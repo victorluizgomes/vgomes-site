@@ -58,6 +58,22 @@ export function useFlowFields() {
     return () => cancelAnimationFrame(frame);
   }, [state, sound]);
 
+  // Out of sight the browser stops drawing but not the music, and the drawing would
+  // race to catch up afterwards. So both wait, and go on unless the visitor paused.
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!sound) return;
+    const follow = () => {
+      const now = sound.getSnapshot().state;
+      if (document.hidden && now === "playing") sound.pause().catch(() => {});
+      else if (!document.hidden && now === "paused" && wanted.current) sound.resume().catch(() => {});
+    };
+    // Also when the music gets ready while nobody is looking.
+    if (document.hidden) follow();
+    document.addEventListener("visibilitychange", follow);
+    return () => document.removeEventListener("visibilitychange", follow);
+  }, [sound, state]);
+
   useEffect(() => { sound?.setVolume(muted ? 0 : volume); }, [sound, volume, muted]);
 
   // The first piece is made in the browser, because the server cannot know the
@@ -84,6 +100,7 @@ export function useFlowFields() {
   const startSound = (next: Piece) => {
     if (!sound) return;
     setDrawing(true);
+    wanted.current = true;
     sound.play(next).catch(() => {});
   };
 
@@ -98,6 +115,7 @@ export function useFlowFields() {
 
   const togglePlay = () => {
     if (!sound || !piece) return;
+    wanted.current = state === "paused";
     if (state === "playing") sound.pause().catch(() => {});
     else if (state === "paused") sound.resume().catch(() => {});
     else if (state === "loading") sound.stop();
